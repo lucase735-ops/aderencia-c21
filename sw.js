@@ -1,5 +1,5 @@
 // Service worker do app Aderência C21: guarda só os arquivos do próprio app (os dados vêm sempre do Apps Script).
-const CACHE = 'c21-v1';
+const CACHE = 'c21-v2';
 const ARQUIVOS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
