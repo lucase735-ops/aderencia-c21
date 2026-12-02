@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Aderência C21</title>
+<meta name="theme-color" content="#0B4F47">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Aderência C21">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  html,body{margin:0;height:100%;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0B4F47;color:#fff}
+  .splash{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;box-sizing:border-box}
+  .splash img{width:96px;height:96px;border-radius:22px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+  .splash p{margin:0;opacity:.85;font-size:14px}
+  .giro{width:28px;height:28px;border:3px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:g 0.9s linear infinite}
+  @keyframes g{to{transform:rotate(360deg)}}
+  .erro{background:#fff;color:#7A1C1C;border-radius:12px;padding:14px;max-width:320px;font-size:14px}
+  .erro button{margin-top:10px;background:#0B4F47;color:#fff;border:0;border-radius:8px;padding:8px 14px;font:inherit}
+</style>
+</head>
+<body>
+<div class="splash" id="splash">
+  <img src="icon-192.png" alt="">
+  <div class="giro"></div>
+  <p>Carregando a Aderência C21…</p>
+</div>
+<script>
+(function () {
+  // Endereço do painel no Apps Script (o mesmo link de sempre). Os dados e o login ficam lá.
+  var API = 'https://script.google.com/macros/s/AKfycbwONdh2Ey4foglT_SPzs70fdHXuVzJV1BFHRk__zgbeBIq4PQOBmoZ4nEQ9AFHxCIYJ/exec';
+  var CACHE_HTML = 'c21_html';
+
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__instalar = e; });
+
+  // Substitui o google.script.run do Apps Script por chamadas à API (fetch) e guarda o login no aparelho.
+  var STUB = '<script>(' + function (API) {
+    var CH = 'c21_sessao';
+    function chamar(fn, args) {
+      return fetch(API, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }) })
+        .then(function (r) { return r.json(); })
+        .then(function (j) { if (!j.ok) throw new Error(j.erro); return j.r; });
+    }
+    function mk(ok, fail) {
+      return new Proxy({}, { get: function (_, k) {
+        if (k === 'withSuccessHandler') return function (f) { return mk(f, fail); };
+        if (k === 'withFailureHandler') return function (f) { return mk(ok, f); };
+        if (k === 'withUserObject') return function () { return mk(ok, fail); };
+        return function () {
+          var a = [].slice.call(arguments);
+          if (k === 'login') a[2] = true;   // pede ao servidor para lembrar o login (30 dias)
+          chamar(k, a).then(function (r) {
+            if (k === 'login' && r && r.token) localStorage.setItem(CH, JSON.stringify({ token: r.token, perfil: r.perfil, exp: Date.now() + 29 * 864e5 }));
+            if (k === 'sair') localStorage.removeItem(CH);
+            if (ok) ok(r);
+          }).catch(function (e) {
+            if (/SESSAO_EXPIRADA/.test(e.message)) localStorage.removeItem(CH);
+            if (fail) fail(e);
+          });
+        };
+      } });
+    }
+    window.google = { script: { run: mk(null, null) } };
+  } + ')(' + JSON.stringify(API) + ');<\/script>';
+
+  // Entra direto se o login estiver salvo e mostra, na tela de login, como instalar o app.
+  var AUTO = '<script>(' + function () {
+    var CH = 'c21_sessao';
+    try {
+      var s = JSON.parse(localStorage.getItem(CH) || 'null');
+      if (s && s.token && s.exp > Date.now()) { estado.token = s.token; estado.perfil = s.perfil; entrar(); }
+    } catch (e) {}
+    var instalado = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    if (instalado) return;
+    var ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+    var caixa = document.createElement('div');
+    caixa.style.cssText = 'margin-top:16px;padding:12px 14px;border:1px solid #9CCFC8;background:#E8F4F2;border-radius:12px;color:#1F3B38;font-size:13px;line-height:1.5;text-align:left';
+    var passosAndroid = '<b>Android (Chrome):</b> toque nos <b>⋮</b> (três pontinhos, no canto de cima) → <b>Instalar app</b> ou <b>Adicionar à tela inicial</b> → <b>Instalar</b>.';
+    var passosIos = '<b>iPhone (Safari):</b> toque em <b>Compartilhar</b> (quadrado com a seta para cima) → <b>Adicionar à Tela de Início</b> → <b>Adicionar</b>.';
+    caixa.innerHTML = '<div style="font-weight:800;font-size:14px;color:#0B4F47;margin-bottom:6px">📲 Instale o app no seu celular</div>' +
+      '<div id="c21-bt-inst"></div>' +
+      '<div style="margin:4px 0">' + (ios ? passosIos : passosAndroid) + '</div>' +
+      '<div style="margin:4px 0;opacity:.8">' + (ios ? passosAndroid : passosIos) + '</div>' +
+      '<div style="margin-top:6px">Depois é só abrir pelo ícone <b>Aderência C21</b> na tela do celular. O login fica salvo por 30 dias.</div>';
+    var alvo = document.getElementById('form-login') || document.getElementById('tela-login') || document.body;
+    alvo.appendChild(caixa);
+    function botao() {
+      var ev = window.__instalar; if (!ev) return;
+      var b = document.createElement('button');
+      b.type = 'button'; b.textContent = 'Instalar agora';
+      b.style.cssText = 'width:100%;margin:2px 0 8px;padding:10px;border:0;border-radius:10px;background:#0B4F47;color:#fff;font-weight:800;font-size:14px';
+      b.onclick = function () { ev.prompt(); ev.userChoice.then(function () { window.__instalar = null; b.remove(); }); };
+      var lugar = document.getElementById('c21-bt-inst'); lugar.innerHTML = ''; lugar.appendChild(b);
+    }
+    botao();
+    window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__instalar = e; botao(); });
+  } + ')();<\/script>';
+
+  var HEAD_EXTRA = '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">' +
+    '<title>Aderência C21</title><meta name="theme-color" content="#0B4F47">' +
+    '<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">';
+
+  function abrir(html) {
+    var i = html.indexOf('<head>');
+    html = i >= 0 ? html.slice(0, i + 6) + HEAD_EXTRA + STUB + html.slice(i + 6) : HEAD_EXTRA + STUB + html;
+    var f = html.lastIndexOf('</body>');
+    html = f >= 0 ? html.slice(0, f) + AUTO + html.slice(f) : html + AUTO;
+    document.open(); document.write(html); document.close();
+  }
+  function falhou() {
+    document.getElementById('splash').innerHTML = '<img src="icon-192.png" alt=""><div class="erro">Não foi possível carregar o painel. Confira a internet e tente de novo.<br><button onclick="location.reload()">Tentar de novo</button></div>';
+  }
+
+  fetch(API + '?app=1', { credentials: 'omit' })
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      if (!j || !j.html) throw new Error('vazio');
+      try { localStorage.setItem(CACHE_HTML, j.html); } catch (e) {}
+      abrir(j.html);
+    })
+    .catch(function () {
+      var guardado = null; try { guardado = localStorage.getItem(CACHE_HTML); } catch (e) {}
+      if (guardado) abrir(guardado); else falhou();
+    });
+})();
+</script>
+</body>
+</html>
